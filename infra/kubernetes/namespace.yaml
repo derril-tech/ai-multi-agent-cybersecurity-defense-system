@@ -1,0 +1,39 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: sentinelmesh
+  labels:
+    name: sentinelmesh
+    app: sentinelmesh-ai
+    environment: production
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: sentinelmesh-quota
+  namespace: sentinelmesh
+spec:
+  hard:
+    requests.cpu: "8"
+    requests.memory: 16Gi
+    limits.cpu: "16"
+    limits.memory: 32Gi
+    persistentvolumeclaims: "10"
+    services: "20"
+    secrets: "20"
+    configmaps: "20"
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: sentinelmesh-limits
+  namespace: sentinelmesh
+spec:
+  limits:
+  - default:
+      cpu: 500m
+      memory: 512Mi
+    defaultRequest:
+      cpu: 100m
+      memory: 128Mi
+    type: Container

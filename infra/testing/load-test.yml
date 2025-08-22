@@ -1,0 +1,153 @@
+config:
+  target: '{{ $processEnvironment.API_URL }}'
+  phases:
+    - duration: 60
+      arrivalRate: 10
+      name: "Warm up phase"
+    - duration: 300
+      arrivalRate: 50
+      name: "Sustained load phase"
+    - duration: 120
+      arrivalRate: 100
+      name: "Peak load phase"
+    - duration: 60
+      arrivalRate: 10
+      name: "Cool down phase"
+  defaults:
+    headers:
+      Content-Type: 'application/json'
+      User-Agent: 'SentinelMesh-LoadTest/1.0'
+  processor: "./infra/testing/load-test-processor.js"
+
+scenarios:
+  - name: "Authentication Flow"
+    weight: 30
+    flow:
+      - post:
+          url: "/api/v1/auth/register"
+          json:
+            email: "{{ $randomString() }}@test.com"
+            password: "TestPassword123!"
+            name: "Load Test User"
+          capture:
+            - json: "$.user.id"
+              as: "userId"
+      - post:
+          url: "/api/v1/auth/login"
+          json:
+            email: "{{ $randomString() }}@test.com"
+            password: "TestPassword123!"
+          capture:
+            - json: "$.access_token"
+              as: "accessToken"
+      - get:
+          url: "/api/v1/auth/me"
+          headers:
+            Authorization: "Bearer {{ accessToken }}"
+
+  - name: "Alert Management"
+    weight: 40
+    flow:
+      - post:
+          url: "/api/v1/auth/login"
+          json:
+            email: "{{ $randomString() }}@test.com"
+            password: "TestPassword123!"
+          capture:
+            - json: "$.access_token"
+              as: "accessToken"
+      - post:
+          url: "/api/v1/alerts/"
+          headers:
+            Authorization: "Bearer {{ accessToken }}"
+          json:
+            title: "Load Test Alert {{ $randomString() }}"
+            description: "This is a load test alert"
+            severity: "high"
+            source: "load-test"
+            evidence:
+              ip_address: "192.168.1.{{ $randomNumber(1, 255) }}"
+              timestamp: "{{ $timestamp }}"
+          capture:
+            - json: "$.id"
+              as: "alertId"
+      - get:
+          url: "/api/v1/alerts/"
+          headers:
+            Authorization: "Bearer {{ accessToken }}"
+          qs:
+            limit: 10
+            skip: 0
+      - get:
+          url: "/api/v1/alerts/{{ alertId }}"
+          headers:
+            Authorization: "Bearer {{ accessToken }}"
+      - post:
+          url: "/api/v1/alerts/{{ alertId }}/acknowledge"
+          headers:
+            Authorization: "Bearer {{ accessToken }}"
+
+  - name: "Incident Management"
+    weight: 20
+    flow:
+      - post:
+          url: "/api/v1/auth/login"
+          json:
+            email: "{{ $randomString() }}@test.com"
+            password: "TestPassword123!"
+          capture:
+            - json: "$.access_token"
+              as: "accessToken"
+      - post:
+          url: "/api/v1/incidents/"
+          headers:
+            Authorization: "Bearer {{ accessToken }}"
+          json:
+            title: "Load Test Incident {{ $randomString() }}"
+            description: "This is a load test incident"
+            type: "security_breach"
+            severity: "critical"
+          capture:
+            - json: "$.id"
+              as: "incidentId"
+      - get:
+          url: "/api/v1/incidents/"
+          headers:
+            Authorization: "Bearer {{ accessToken }}"
+          qs:
+            limit: 10
+            skip: 0
+      - get:
+          url: "/api/v1/incidents/{{ incidentId }}"
+          headers:
+            Authorization: "Bearer {{ accessToken }}"
+
+  - name: "Analytics and Dashboard"
+    weight: 10
+    flow:
+      - post:
+          url: "/api/v1/auth/login"
+          json:
+            email: "{{ $randomString() }}@test.com"
+            password: "TestPassword123!"
+          capture:
+            - json: "$.access_token"
+              as: "accessToken"
+      - get:
+          url: "/api/v1/analytics/dashboard"
+          headers:
+            Authorization: "Bearer {{ accessToken }}"
+      - get:
+          url: "/api/v1/analytics/security-metrics"
+          headers:
+            Authorization: "Bearer {{ accessToken }}"
+          qs:
+            metric_type: "alert_metrics"
+            time_range: "30d"
+      - get:
+          url: "/api/v1/analytics/trends"
+          headers:
+            Authorization: "Bearer {{ accessToken }}"
+          qs:
+            trend_type: "alert_trends"
+            time_range: "30d"
